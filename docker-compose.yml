@@ -1,0 +1,35 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: securebank
+      POSTGRES_USER: securebank
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets: [db_password]
+    volumes: [dbdata:/var/lib/postgresql/data]
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U securebank"]
+      interval: 5s
+      retries: 10
+  api:
+    build: ./backend
+    env_file: ./backend/.env
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [internal, edge]
+    read_only: true
+    tmpfs: [/tmp]
+    volumes: [uploads:/app/var/uploads]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports: ["127.0.0.1:8080:8080"]
+networks:
+  internal: { internal: true }
+  edge: {}
+volumes:
+  dbdata: {}
+  uploads: {}
+secrets:
+  db_password:
+    file: ./secrets/db_password.txt
